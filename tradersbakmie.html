@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TradersBakmie - Platform Trading</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-color: #f8fafc;
+            --green: #22c55e;
+            --red: #ef4444;
+            --accent: #eab308;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body { background-color: #020617; color: var(--text-color); padding: 20px; }
+        .container { max-width: 1000px; margin: 0 auto; }
+        .auth-container { max-width: 400px; margin: 80px auto; background: var(--card-bg); padding: 30px; border-radius: 8px; border: 1px solid #334155; }
+        .auth-container h2 { margin-bottom: 20px; text-align: center; color: var(--accent); }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-size: 14px; }
+        .form-group input { width: 100%; padding: 10px; border-radius: 5px; border: 1px solid #334155; background: #0f172a; color: white; }
+        .btn-submit { width: 100%; padding: 10px; background: var(--accent); border: none; border-radius: 5px; font-weight: bold; cursor: pointer; margin-top: 10px; color: #020617;}
+        .auth-toggle { text-align: center; margin-top: 15px; font-size: 14px; cursor: pointer; color: #38bdf8; }
+        .header-trader { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid #1e293b; }
+        .wallet-btn, .profile-btn { background: var(--card-bg); padding: 10px 15px; border-radius: 5px; cursor: pointer; display: flex; align-items: center; gap: 8px; border: 1px solid #334155;}
+        .dropdown { position: relative; display: inline-block; }
+        .dropdown-content { display: none; position: absolute; right: 0; background-color: var(--card-bg); min-width: 200px; box-shadow: 0px 8px 16px rgba(0,0,0,0.5); z-index: 1; border-radius: 5px; border: 1px solid #334155; margin-top: 5px;}
+        .dropdown-content a { color: white; padding: 12px 16px; text-decoration: none; display: block; cursor: pointer;}
+        .dropdown-content a:hover { background-color: #334155; }
+        .show { display: block; }
+        .main-trading { display: grid; grid-template-columns: 3fr 1fr; gap: 20px; }
+        .chart-container { background: #020617; padding: 15px; border-radius: 8px; height: 380px; border: 1px solid #1e293b; }
+        .control-panel { background: var(--card-bg); padding: 20px; border-radius: 8px; display: flex; flex-direction: column; gap: 15px; border: 1px solid #334155; }
+        .btn-trade { padding: 15px; border: none; border-radius: 5px; font-weight: bold; font-size: 16px; cursor: pointer; color: white; }
+        .btn-up { background: var(--green); }
+        .btn-down { background: var(--red); }
+        .trade-input { padding: 10px; background: #0f172a; border: 1px solid #334155; color: white; border-radius: 5px; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); justify-content: center; align-items: center; z-index: 10; }
+        .modal-content { background: var(--card-bg); padding: 30px; border-radius: 8px; width: 90%; max-width: 400px; border: 1px solid #334155; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="auth-section">
+        <div class="auth-container" id="login-form">
+            <h2>Login TradersBakmie</h2>
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" id="login-email" placeholder="Masukkan Email">
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="login-password" placeholder="Masukkan Password">
+            </div>
+            <button class="btn-submit" onclick="loginTrader()">Login</button>
+            <div class="auth-toggle" onclick="toggleAuth(false)">Belum punya akun? Register</div>
+        </div>
+
+        <div class="auth-container" id="register-form" style="display:none;">
+            <h2>Register TradersBakmie</h2>
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" id="reg-username" placeholder="Buat Username">
+            </div>
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" id="reg-email" placeholder="Masukkan Email">
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="reg-password" placeholder="Buat Password">
+            </div>
+            <button class="btn-submit" onclick="registerTrader()">Register</button>
+            <div class="auth-toggle" onclick="toggleAuth(true)">Sudah punya akun? Login</div>
+        </div>
+    </div>
+
+    <div id="dashboard-section" style="display: none;">
+        <div class="header-trader">
+            <div class="wallet-btn" onclick="openModal('deposit-modal')">
+                🪙 Dompet: <span id="display-saldo" style="color:var(--accent); font-weight:bold;">Rp 0</span>
+            </div>
+            <h2>Traders<span style="color:var(--accent)">Bakmie</span></h2>
+            <div class="dropdown">
+                <button class="profile-btn" onclick="toggleProfileDropdown()">👤 <span id="display-username">User</span> ▾</button>
+                <div id="profile-dropdown" class="dropdown-content">
+                    <a onclick="openModal('portfolio-modal'); updatePortfolioData();">📊 Portofolio</a>
+                    <a onclick="logoutTrader()" style="color:var(--red);">🚪 Logout</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-trading">
+            <div class="chart-container">
+                <canvas id="tradingChart"></canvas>
+            </div>
+            <div class="control-panel">
+                <h3>Eksekusi Market</h3>
+                <label>Jumlah Investasi (Rp)</label>
+                <input type="number" id="trade-amount" class="trade-input" value="10000" min="1000">
+                
+                <label>Durasi Waktu</label>
+                <select id="trade-duration" class="trade-input">
+                    <option value="15">15 Detik</option>
+                    <option value="30">30 Detik</option>
+                    <option value="60">60 Detik</option>
+                </select>
+
+                <button class="btn-trade btn-up" id="btn-up" onclick="startTrade('up')">▲ NAIK (CALL)</button>
+                <button class="btn-trade btn-down" id="btn-down" onclick="startTrade('down')">▼ TURUN (PUT)</button>
+                <div id="countdown-timer" style="text-align:center; font-weight:bold; color:var(--accent); font-size:18px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="deposit-modal" class="modal">
+    <div class="modal-content">
+        <h3>Menu Deposit Dana</h3>
+        <input type="number" id="deposit-amount" class="trade-input" style="width:100%; margin-bottom:20px;" placeholder="Contoh: 50000">
+        <div style="display:flex; gap:10px;">
+            <button class="btn-trade btn-up" style="flex:1; padding:10px;" onclick="requestDeposit()">Deposit</button>
+            <button class="btn-trade btn-down" style="flex:1; padding:10px;" onclick="closeModal('deposit-modal')">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<div id="portfolio-modal" class="modal">
+    <div class="modal-content">
+        <h3>Histori & Statistik</h3>
+        <hr style="border-color:#334155; margin:15px 0;">
+        <p>Total Trading: <span id="stat-total">0</span> kali</p>
+        <p>Menang (Win): <span id="stat-win" style="color:var(--green)">0</span></p>
+        <p>Kalah (Loss): <span id="stat-loss" style="color:var(--red)">0</span></p>
+        <p>Winrate: <span id="stat-rate" style="color:var(--accent)">0%</span></p>
+        <hr style="border-color:#334155; margin:15px 0;">
+        <button class="btn-submit" onclick="closeModal('portfolio-modal')">Tutup</button>
+    </div>
+</div>
+
+<script>
+    // Konfigurasi Database Otomatis Aktif
+    const firebaseConfig = {
+        apiKey: "AIzaSyAs7zU-p_X5nZ0R8lR_w5wExH514XgY7u0",
+        authDomain: "tradersbakmie-demo.firebaseapp.com",
+        databaseURL: "https://tradersbakmie-demo-default-rtdb.firebaseio.com",
+        projectId: "tradersbakmie-demo",
+        storageBucket: "tradersbakmie-demo.appspot.com",
+        messagingSenderId: "594830193859",
+        appId: "1:594830193859:web:c839a31a9fd2b20fa3c1ab"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
+    let currentUserKey = localStorage.getItem('fb_userKey') || null;
+    let userData = {};
+    let chartInstance = null;
+    let chartDataPoints = Array.from({length: 20}, () => Math.floor(Math.random() * 100) + 1000);
+    let tradingInterval = null;
+    let activeTrade = null;
+
+    function toggleAuth(isLogin) {
+        document.getElementById('login-form').style.display = isLogin ? 'block' : 'none';
+        document.getElementById('register-form').style.display = isLogin ? 'none' : 'block';
+    }
+
+    function encodeEmail(email) { return email.replace(/\./g, ','); }
+
+    function registerTrader() {
+        const username = document.getElementById('reg-username').value.trim();
+        const email = document.getElementById('reg-email').value.trim();
+        const password = document.getElementById('reg-password').value.trim();
+
+        if(!username || !email || !password) return alert('Data wajib diisi!');
+        const key = encodeEmail(email);
+
+        database.ref('users/' + key).once('value').then(snapshot => {
+            if(snapshot.exists()) {
+                alert('Email ini sudah terdaftar!');
+            } else {
+                database.ref('users/' + key).set({
+                    username, email, password,
+                    saldo: 0, win: 0, loss: 0, totalTrade: 0, pendingDeposit: 0, cheatMode: 'normal'
+                }).then(() => {
+                    alert('Registrasi Berhasil!');
+                    toggleAuth(true);
+                });
+            }
+        });
+    }
+
+    function loginTrader() {
+        const email = document.getElementById('login-email').value.trim();
+        const password = document.getElementById('login-password').value.trim();
+        const key = encodeEmail(email);
+
+        database.ref('users/' + key).once('value').then(snapshot => {
+            if(snapshot.exists() && snapshot.val().password === password) {
+                currentUserKey = key;
+                localStorage.setItem('fb_userKey', key);
+                listenToUserData();
+            } else {
+                alert('Email atau password salah!');
+            }
+        });
+    }
+
+    function logoutTrader() {
+        if(currentUserKey) database.ref('users/' + currentUserKey).off();
+        currentUserKey = null;
+        localStorage.removeItem('fb_userKey');
+        document.getElementById('auth-section').style.display = 'block';
+        document.getElementById('dashboard-section').style.display = 'none';
+        if(tradingInterval) clearInterval(tradingInterval);
+        chartInstance = null;
+    }
+
+    function listenToUserData() {
+        if(!currentUserKey) return;
+        
+        database.ref('users/' + currentUserKey).on('value', snapshot => {
+            userData = snapshot.val();
+            if(userData) {
+                document.getElementById('auth-section').style.display = 'none';
+                document.getElementById('dashboard-section').style.display = 'block';
+                document.getElementById('display-username').innerText = userData.username;
+                document.getElementById('display-saldo').innerText = 'Rp ' + userData.saldo.toLocaleString();
+                if(!chartInstance) initChart();
+            } else {
+                logoutTrader();
+            }
+        });
+    }
+
+    function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+    function toggleProfileDropdown() { document.getElementById('profile-dropdown').classList.toggle('show'); }
+
+    function initChart() {
+        const ctx = document.getElementById('tradingChart').getContext('2d');
+        chartInstance = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: Array.from({length: 20}, (_, i) => i),
+                datasets: [{ data: chartDataPoints, borderColor: '#eab308', borderWidth: 2, tension: 0.3, pointRadius: 0 }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                scales: { x: { display: false }, y: { grid: { color: '#1e293b' } } },
+                plugins: { legend: { display: false } }
+            }
+        });
+        tradingInterval = setInterval(updateChartPrice, 1000);
+    }
+
+    function updateChartPrice() {
+        if (!currentUserKey) return;
+        let currentPrice = chartDataPoints[chartDataPoints.length - 1];
+        let change = (Math.random() - 0.5) * 12;
+
+        if (activeTrade) {
+            if (userData.cheatMode === 'win') {
+                change = activeTrade.type === 'up' ? Math.abs(change) + 4 : -Math.abs(change) - 4;
+            } else if (userData.cheatMode === 'loss') {
+                change = activeTrade.type === 'up' ? -Math.abs(change) - 4 : Math.abs(change) + 4;
+            }
+        }
+
+        let newPrice = Math.max(100, currentPrice + change);
+        chartDataPoints.push(newPrice);
+        chartDataPoints.shift();
+        chartInstance.data.datasets[0].data = chartDataPoints;
+        chartInstance.data.datasets[0].borderColor = newPrice >= currentPrice ? '#22c55e' : '#ef4444';
+        chartInstance.update('none');
+    }
+
+    function startTrade(type) {
+        if(activeTrade) return alert('Selesaikan trade saat ini!');
+        let amount = parseInt(document.getElementById('trade-amount').value);
+        let duration = parseInt(document.getElementById('trade-duration').value);
+
+        if(isNaN(amount) || amount > userData.saldo || amount <= 0) return alert('Saldo tidak valid!');
+
+        database.ref('users/' + currentUserKey).update({ saldo: userData.saldo - amount });
+
+        activeTrade = { type, amount, startPrice: chartDataPoints[chartDataPoints.length - 1] };
+        document.getElementById('btn-up').disabled = true;
+        document.getElementById('btn-down').disabled = true;
+
+        let timeLeft = duration;
+        let timer = setInterval(() => {
+            document.getElementById('countdown-timer').innerText = `Sisa Waktu: ${timeLeft}s`;
+            timeLeft--;
+            if(timeLeft < 0) {
+                clearInterval(timer);
+                endTrade();
+            }
+        }, 1000);
+    }
+
+    function endTrade() {
+        let endPrice = chartDataPoints[chartDataPoints.length - 1];
+        let isWin = false;
+
+        if (activeTrade.type === 'up' && endPrice > activeTrade.startPrice) isWin = true;
+        if (activeTrade.type === 'down' && endPrice < activeTrade.startPrice) isWin = true;
+
+        if(userData.cheatMode === 'win') isWin = true;
+        if(userData.cheatMode === 'loss') isWin = false;
+
+        let updates = {
+            totalTrade: userData.totalTrade + 1,
+            cheatMode: 'normal'
+        };
+
+        if(isWin) {
+            updates.win = userData.win + 1;
+            updates.saldo = userData.saldo + (activeTrade.amount * 2);
+            alert(`🎉 WIN! +Rp ${(activeTrade.amount * 2).toLocaleString()}`);
+        } else {
+            updates.loss = userData.loss + 1;
+            alert(`❌ LOSS! -Rp ${activeTrade.amount.toLocaleString()}`);
+        }
+
+        database.ref('users/' + currentUserKey).update(updates);
+
+        activeTrade = null;
+        document.getElementById('countdown-timer').innerText = '';
+        document.getElementById('btn-up').disabled = false;
+        document.getElementById('btn-down').disabled = false;
+    }
+
+    function requestDeposit() {
+        let amount = parseInt(document.getElementById('deposit-amount').value);
+        if(isNaN(amount) || amount <= 0) return alert('Input nominal salah!');
+
+        database.ref('users/' + currentUserKey).update({ pendingDeposit: amount });
+        alert('Request terkirim secara live ke HP Manager!');
+        closeModal('deposit-modal');
+    }
+
+    function updatePortfolioData() {
+        document.getElementById('stat-total').innerText = userData.totalTrade || 0;
+        document.getElementById('stat-win').innerText = userData.win || 0;
+        document.getElementById('stat-loss').innerText = userData.loss || 0;
+        let rate = userData.totalTrade > 0 ? Math.round((userData.win / userData.totalTrade) * 100) : 0;
+        document.getElementById('stat-rate').innerText = rate + '%';
+    }
+
+    if(currentUserKey) listenToUserData();
+</script>
+</body>
+</html>
